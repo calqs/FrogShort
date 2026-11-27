@@ -1,6 +1,8 @@
 #!/bin/bash
 set -e
 
+DB_SCHEMA="${DB_SCHEMA:-frogshort}"
+
 echo "Waiting for database connection..."
 until pg_isready; do
   sleep 2

@@ -37,7 +37,7 @@ func (s *Service) ShortenURL(ctx context.Context, longURL string) (string, error
 		longURL,
 	)
 	if err != nil {
-		return "", fmt.Errorf("failed to generate code: %w", err)
+		return "", fmt.Errorf("failed to insert URL: %w", err)
 	}
 	return fmt.Sprintf("%s/%s", s.BaseURL, code), nil
 }

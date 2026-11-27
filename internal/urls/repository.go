@@ -2,18 +2,34 @@ package urls
 
 import (
 	"context"
-	"database/sql"
+	"errors"
+	"fmt"
+	"strings"
 
+	"github.com/calqs/frogshort/pkg/db"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+var ErrURLNotFound = errors.New("url not found")
+
 type Repository struct {
-	db *pgxpool.Pool
+	db    *pgxpool.Pool
+	table string
 }
 
-func NewRepository(db *pgxpool.Pool) *Repository {
+func NewRepository(pool *pgxpool.Pool) *Repository {
+	return NewRepositoryWithSchema(pool, db.GetDBSchema())
+}
+
+func NewRepositoryWithSchema(pool *pgxpool.Pool, schema string) *Repository {
+	schema = strings.TrimSpace(schema)
+	if schema == "" {
+		schema = "frogshort"
+	}
 	return &Repository{
-		db: db,
+		db:    pool,
+		table: pgx.Identifier{schema, "urls"}.Sanitize(),
 	}
 }
 
@@ -21,24 +37,18 @@ func (r *Repository) InsertURL(
 	ctx context.Context,
 	code, longURL string,
 ) error {
-	_, err := r.db.Exec(
-		ctx,
-		`INSERT INTO urls (code, long_url) VALUES ($1, $2)`,
-		code, longURL,
-	)
+	query := fmt.Sprintf(`INSERT INTO %s (code, long_url) VALUES ($1, $2)`, r.table)
+	_, err := r.db.Exec(ctx, query, code, longURL)
 	return err
 }
 
 func (r *Repository) GetURL(ctx context.Context, code string) (string, error) {
 	var longURL string
-	err := r.db.QueryRow(
-		ctx,
-		`SELECT long_url FROM urls WHERE code = $1`,
-		code,
-	).Scan(&longURL)
+	query := fmt.Sprintf(`SELECT long_url FROM %s WHERE code = $1`, r.table)
+	err := r.db.QueryRow(ctx, query, code).Scan(&longURL)
 
-	if err == sql.ErrNoRows {
-		return "", nil
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", ErrURLNotFound
 	}
 	return longURL, err
 }

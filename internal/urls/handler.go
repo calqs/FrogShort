@@ -1,6 +1,7 @@
 package urls
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/calqs/gopkg/router/handler"
@@ -33,6 +34,9 @@ func (h *Handler) Redirect(req *handler.Request[RedirectRequest]) response.Respo
 	code := req.Request.PathValue("code")
 	longURL, err := h.Service.GetOriginalURL(req.Request.Context(), code)
 	if err != nil {
+		if errors.Is(err, ErrURLNotFound) {
+			return response.NotFound("short URL not found", err)
+		}
 		return response.InternalServerError("could not get original URL", err)
 	}
 	return &RedirectResponse{
